@@ -1,0 +1,452 @@
+# ASIX content pack. Check it with: node scripts/pack-tool.js check <folder>
+id: microsoft-windows-event-log
+name: Windows event log by channel
+description: Names every Windows event by channel and kind (Security logons, process creation and accounts; System; Application; Sysmon by event; PowerShell; Defender; Task Scheduler) so you can search, group and scope Sigma rules by sourcetype. The built-in Windows parsing and data model still do the parsing.
+version: 1.0.0
+audience: enterprise
+publisher:
+  name: ASIX
+certification: community
+supported_by: community
+tags:
+  - windows
+  - sysmon
+  - security
+  - endpoint
+sources:
+  - Windows event log lines sent by the ASIX Windows forwarder or the Wazuh broker as "[Channel] Provider id=N text" (channels Security, System, Application, Sysmon, PowerShell, Windows Defender, Task Scheduler)
+sourcetypes:
+  - dataset: windows-event
+    name: windows_security_logon
+    description: "Logons: 4624 success and 4625 failure."
+    match:
+      message: "^\\[Security\\] [^=]{1,100} id=(?:4624|4625) "
+    set:
+      windows_log: Security
+      windows_family: logon
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: security
+    tests:
+      - raw: "[Security] Microsoft-Windows-Security-Auditing id=4625 An account failed to log on."
+        expect:
+          windows_log: Security
+          windows_family: logon
+  - dataset: windows-event
+    name: windows_security_process
+    description: Process creation (4688).
+    match:
+      message: "^\\[Security\\] [^=]{1,100} id=(?:4688) "
+    set:
+      windows_log: Security
+      windows_family: process
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: security
+      - product: windows
+        category: process_creation
+    tests:
+      - raw: "[Security] Microsoft-Windows-Security-Auditing id=4688 A new process has been created."
+        expect:
+          windows_log: Security
+          windows_family: process
+  - dataset: windows-event
+    name: windows_security_account
+    description: User account created, enabled, changed, disabled, deleted, password change or reset, lockout.
+    match:
+      message: "^\\[Security\\] [^=]{1,100} id=(?:4720|4722|4723|4724|4725|4726|4738|4740) "
+    set:
+      windows_log: Security
+      windows_family: account
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: security
+    tests:
+      - raw: "[Security] Microsoft-Windows-Security-Auditing id=4720 A user account was created."
+        expect:
+          windows_log: Security
+          windows_family: account
+  - dataset: windows-event
+    name: windows_security_group
+    description: A member was added to or removed from a security group.
+    match:
+      message: "^\\[Security\\] [^=]{1,100} id=(?:4728|4729|4732|4733|4756|4757) "
+    set:
+      windows_log: Security
+      windows_family: group
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: security
+    tests:
+      - raw: "[Security] Microsoft-Windows-Security-Auditing id=4732 A member was added to a security-enabled local group."
+        expect:
+          windows_log: Security
+          windows_family: group
+  - dataset: windows-event
+    name: windows_security_task
+    description: Scheduled task created, deleted, enabled, disabled or updated.
+    match:
+      message: "^\\[Security\\] [^=]{1,100} id=(?:4698|4699|4700|4701|4702) "
+    set:
+      windows_log: Security
+      windows_family: task
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: security
+    tests:
+      - raw: "[Security] Microsoft-Windows-Security-Auditing id=4698 A scheduled task was created."
+        expect:
+          windows_log: Security
+          windows_family: task
+  - dataset: windows-event
+    name: windows_security_service
+    description: A service was installed in the system (Security log).
+    match:
+      message: "^\\[Security\\] [^=]{1,100} id=(?:4697) "
+    set:
+      windows_log: Security
+      windows_family: service
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: security
+    tests:
+      - raw: "[Security] Microsoft-Windows-Security-Auditing id=4697 A service was installed in the system."
+        expect:
+          windows_log: Security
+          windows_family: service
+  - dataset: windows-event
+    name: windows_security_audit_cleared
+    description: The Security log was cleared (1102).
+    match:
+      message: "^\\[Security\\] [^=]{1,100} id=(?:1102) "
+    set:
+      windows_log: Security
+      windows_family: audit_cleared
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: security
+    tests:
+      - raw: "[Security] Microsoft-Windows-Eventlog id=1102 The audit log was cleared."
+        expect:
+          windows_log: Security
+          windows_family: audit_cleared
+  - dataset: windows-event
+    name: windows_security
+    description: Every other Security event (privilege use, object access, policy changes, Kerberos, firewall and so on).
+    match:
+      message: ^\[Security\] (?![^=]{1,100} id=(?:4624|4625|4688|4720|4722|4723|4724|4725|4726|4738|4740|4728|4729|4732|4733|4756|4757|4698|4699|4700|4701|4702|4697|1102) )
+    set:
+      windows_log: Security
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: security
+    tests:
+      - raw: "[Security] Microsoft-Windows-Security-Auditing id=4672 Special privileges assigned to new logon."
+        expect:
+          windows_log: Security
+  - dataset: windows-event
+    name: windows_system_service
+    description: A service was installed (System log, 7045).
+    match:
+      message: "^\\[System\\] [^=]{1,100} id=(?:7045) "
+    set:
+      windows_log: System
+      windows_family: service
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: system
+    tests:
+      - raw: "[System] Service Control Manager id=7045 A service was installed in the system."
+        expect:
+          windows_log: System
+          windows_family: service
+  - dataset: windows-event
+    name: windows_system_audit_cleared
+    description: An event log was cleared (System log, 104).
+    match:
+      message: "^\\[System\\] [^=]{1,100} id=(?:104) "
+    set:
+      windows_log: System
+      windows_family: audit_cleared
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: system
+    tests:
+      - raw: "[System] Microsoft-Windows-Eventlog id=104 The System log file was cleared."
+        expect:
+          windows_log: System
+          windows_family: audit_cleared
+  - dataset: windows-event
+    name: windows_system
+    description: Every other System event (services, drivers, disk, boot, time).
+    match:
+      message: ^\[System\] (?![^=]{1,100} id=(?:7045|104) )
+    set:
+      windows_log: System
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: system
+    tests:
+      - raw: "[System] Microsoft-Windows-Kernel-General id=12 The operating system started."
+        expect:
+          windows_log: System
+  - dataset: windows-event
+    name: windows_application
+    description: The Application log.
+    match:
+      message: "^\\[Application\\] "
+    set:
+      windows_log: Application
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: application
+    tests:
+      - raw: "[Application] Application Error id=1000 Faulting application name: app.exe."
+        expect:
+          windows_log: Application
+  - dataset: windows-event
+    name: windows_sysmon_process
+    description: "Sysmon event 1: process creation."
+    match:
+      message: "^\\[Microsoft-Windows-Sysmon/Operational\\] [^=]{1,100} id=(?:1) "
+    set:
+      windows_log: Sysmon
+      windows_family: process
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: sysmon
+      - product: windows
+        category: process_creation
+    tests:
+      - raw: "[Microsoft-Windows-Sysmon/Operational] Microsoft-Windows-Sysmon id=1 Process Create."
+        expect:
+          windows_log: Sysmon
+          windows_family: process
+  - dataset: windows-event
+    name: windows_sysmon_network
+    description: "Sysmon event 3: network connection."
+    match:
+      message: "^\\[Microsoft-Windows-Sysmon/Operational\\] [^=]{1,100} id=(?:3) "
+    set:
+      windows_log: Sysmon
+      windows_family: network
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: sysmon
+      - product: windows
+        category: network_connection
+    tests:
+      - raw: "[Microsoft-Windows-Sysmon/Operational] Microsoft-Windows-Sysmon id=3 Network connection detected."
+        expect:
+          windows_log: Sysmon
+          windows_family: network
+  - dataset: windows-event
+    name: windows_sysmon_image_load
+    description: "Sysmon event 7: image (DLL) loaded."
+    match:
+      message: "^\\[Microsoft-Windows-Sysmon/Operational\\] [^=]{1,100} id=(?:7) "
+    set:
+      windows_log: Sysmon
+      windows_family: image_load
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: sysmon
+      - product: windows
+        category: image_load
+    tests:
+      - raw: "[Microsoft-Windows-Sysmon/Operational] Microsoft-Windows-Sysmon id=7 Image loaded."
+        expect:
+          windows_log: Sysmon
+          windows_family: image_load
+  - dataset: windows-event
+    name: windows_sysmon_access
+    description: Sysmon event 8 (remote thread) and 10 (process access).
+    match:
+      message: "^\\[Microsoft-Windows-Sysmon/Operational\\] [^=]{1,100} id=(?:8|10) "
+    set:
+      windows_log: Sysmon
+      windows_family: access
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: sysmon
+      - product: windows
+        category: process_access
+      - product: windows
+        category: create_remote_thread
+    tests:
+      - raw: "[Microsoft-Windows-Sysmon/Operational] Microsoft-Windows-Sysmon id=10 Process accessed."
+        expect:
+          windows_log: Sysmon
+          windows_family: access
+  - dataset: windows-event
+    name: windows_sysmon_file
+    description: "Sysmon events 11, 23 and 26: file created and deleted."
+    match:
+      message: "^\\[Microsoft-Windows-Sysmon/Operational\\] [^=]{1,100} id=(?:11|23|26) "
+    set:
+      windows_log: Sysmon
+      windows_family: file
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: sysmon
+      - product: windows
+        category: file_event
+      - product: windows
+        category: file_delete
+    tests:
+      - raw: "[Microsoft-Windows-Sysmon/Operational] Microsoft-Windows-Sysmon id=11 File created."
+        expect:
+          windows_log: Sysmon
+          windows_family: file
+  - dataset: windows-event
+    name: windows_sysmon_registry
+    description: "Sysmon events 12, 13 and 14: registry object, value and rename."
+    match:
+      message: "^\\[Microsoft-Windows-Sysmon/Operational\\] [^=]{1,100} id=(?:12|13|14) "
+    set:
+      windows_log: Sysmon
+      windows_family: registry
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: sysmon
+      - product: windows
+        category: registry_event
+      - product: windows
+        category: registry_set
+      - product: windows
+        category: registry_add
+      - product: windows
+        category: registry_delete
+    tests:
+      - raw: "[Microsoft-Windows-Sysmon/Operational] Microsoft-Windows-Sysmon id=13 Registry value set."
+        expect:
+          windows_log: Sysmon
+          windows_family: registry
+  - dataset: windows-event
+    name: windows_sysmon_dns
+    description: "Sysmon event 22: DNS query."
+    match:
+      message: "^\\[Microsoft-Windows-Sysmon/Operational\\] [^=]{1,100} id=(?:22) "
+    set:
+      windows_log: Sysmon
+      windows_family: dns
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: sysmon
+      - product: windows
+        category: dns_query
+    tests:
+      - raw: "[Microsoft-Windows-Sysmon/Operational] Microsoft-Windows-Sysmon id=22 Dns query."
+        expect:
+          windows_log: Sysmon
+          windows_family: dns
+  - dataset: windows-event
+    name: windows_sysmon
+    description: Every other Sysmon event (service state, driver load, pipe, WMI, errors).
+    match:
+      message: ^\[Microsoft-Windows-Sysmon/Operational\] (?![^=]{1,100} id=(?:1|3|7|8|10|11|23|26|12|13|14|22) )
+    set:
+      windows_log: Sysmon
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: sysmon
+    tests:
+      - raw: "[Microsoft-Windows-Sysmon/Operational] Microsoft-Windows-Sysmon id=4 Sysmon service state changed."
+        expect:
+          windows_log: Sysmon
+  - dataset: windows-event
+    name: windows_powershell
+    description: PowerShell script block, module and pipeline logging (the Operational log and the classic Windows PowerShell log).
+    match:
+      message: "^\\[(?:Microsoft-Windows-PowerShell/Operational|Windows PowerShell)\\] "
+    set:
+      windows_log: PowerShell
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: powershell
+      - product: windows
+        service: powershell-classic
+      - product: windows
+        category: ps_script
+    tests:
+      - raw: "[Microsoft-Windows-PowerShell/Operational] Microsoft-Windows-PowerShell id=4104 Creating Scriptblock text (1 of 1): Get-Process"
+        expect:
+          windows_log: PowerShell
+  - dataset: windows-event
+    name: windows_defender
+    description: Microsoft Defender Antivirus detections, actions and protection state.
+    match:
+      message: "^\\[Microsoft-Windows-Windows Defender/Operational\\] "
+    set:
+      windows_log: Defender
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: windefend
+    tests:
+      - raw: "[Microsoft-Windows-Windows Defender/Operational] Microsoft-Windows-Windows Defender id=1116 The antimalware platform detected malware."
+        expect:
+          windows_log: Defender
+  - dataset: windows-event
+    name: windows_taskscheduler
+    description: "Task Scheduler Operational log: task registered, started, completed, deleted."
+    match:
+      message: "^\\[Microsoft-Windows-TaskScheduler/Operational\\] "
+    set:
+      windows_log: TaskScheduler
+    execute: central
+    parse_with: rules
+    sigma_logsource:
+      - product: windows
+        service: taskscheduler
+    tests:
+      - raw: "[Microsoft-Windows-TaskScheduler/Operational] Microsoft-Windows-TaskScheduler id=106 User registered Task Scheduler task."
+        expect:
+          windows_log: TaskScheduler
+history:
+  - version: 1.0.0
+    released: 2026-11-28
+    notes: "First release: 23 routing sourcetypes (parse_with: rules) in the dataset windows-event. Needs an ASIX version that supports parse_with."

@@ -1,0 +1,441 @@
+# ASIX content pack. Check it with: node scripts/pack-tool.js check <folder>
+id: cisco-asa
+name: Cisco ASA firewall
+description: Reads Cisco ASA syslog (denies, connections, VPN and AAA logins, management logins) into the ASIX data model and watches for login guessing, deny floods and management logins.
+version: 1.1.0
+audience: enterprise
+publisher:
+  name: ASIX
+certification: community
+supported_by: community
+tags:
+  - cisco
+  - asa
+  - firewall
+  - vpn
+  - network
+sources:
+  - Cisco ASA syslog at informational level (logging trap informational; message ids 106023, 302013, 302015, 113004, 113005, 605004, 605005)
+sourcetypes:
+  - dataset: cisco_asa
+    name: cisco_asa_deny_106023
+    description: "Packets dropped by an access list: protocol, source, destination and the access group."
+    match:
+      raw: "%ASA-[0-9]-106023: Deny"
+    extract:
+      protocol: Deny ([a-z0-9]{1,12}) src
+      src_zone: " src ([A-Za-z0-9_.-]{1,40}):"
+      src_ip: " src [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})"
+      src_port: " src [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) dst"
+      dest_zone: " dst ([A-Za-z0-9_.-]{1,40}):"
+      dest_ip: " dst [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})"
+      dest_port: " dst [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) by"
+      acl_name: by access-group "([^"]{1,100})"
+      xdm.network.ip_protocol: Deny ([a-z0-9]{1,12}) src
+      xdm.source.ipv4: " src [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})"
+      xdm.source.port: " src [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) dst"
+      xdm.target.ipv4: " dst [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})"
+      xdm.target.port: " dst [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) by"
+    set:
+      event_category: network_connection
+      asa_id: "106023"
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: ASA-106023
+      xdm.event.outcome: FAILED
+      xdm.event.operation: deny
+      xdm.event.description: ASA denied {protocol} {src_ip} to {dest_ip}:{dest_port} by {acl_name}
+    execute: auto
+    sigma_logsource:
+      product: cisco
+      service: asa
+    tests:
+      - raw: '<166>Nov 16 2026 10:00:00 asa01 : %ASA-4-106023: Deny tcp src outside:203.0.113.9/51234 dst inside:10.1.1.10/3389 by access-group "OUTSIDE_IN" [0x0, 0x0]'
+        expect:
+          protocol: tcp
+          src_zone: outside
+          src_ip: 203.0.113.9
+          src_port: "51234"
+          dest_zone: inside
+          dest_ip: 10.1.1.10
+          dest_port: "3389"
+          acl_name: OUTSIDE_IN
+          xdm.source.ipv4: 203.0.113.9
+          xdm.target.port: "3389"
+          xdm.event.outcome: FAILED
+          xdm.event.original_event_type: ASA-106023
+          xdm.network.ip_protocol: tcp
+        fires:
+          - deny-flood
+  - dataset: cisco_asa
+    name: cisco_asa_built_inbound_tcp
+    description: "New TCP inbound connection through the firewall (302013): source and destination."
+    match:
+      raw: "%ASA-[0-9]-302013: Built inbound TCP "
+    extract:
+      src_ip: " for [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      src_port: " for [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      dest_ip: " to [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      dest_port: " to [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      xdm.source.ipv4: " for [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      xdm.source.port: " for [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      xdm.target.ipv4: " to [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      xdm.target.port: " to [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+    set:
+      event_category: network_connection
+      asa_id: "302013"
+      direction: inbound
+      protocol: TCP
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: ASA-302013
+      xdm.event.outcome: SUCCESS
+      xdm.event.operation: built
+      xdm.network.direction: INBOUND
+      xdm.network.ip_protocol: tcp
+      xdm.event.description: ASA built inbound TCP connection {src_ip} to {dest_ip}:{dest_port}
+    execute: auto
+    tests:
+      - raw: "<166>Nov 16 2026 10:00:00 asa01 : %ASA-6-302013: Built inbound TCP connection 123456 for outside:203.0.113.9/51234 (203.0.113.9/51234) to inside:10.1.1.10/443 (192.0.2.1/443)"
+        expect:
+          asa_id: "302013"
+          direction: inbound
+          protocol: TCP
+          src_ip: 203.0.113.9
+          src_port: "51234"
+          dest_ip: 10.1.1.10
+          dest_port: "443"
+          xdm.network.direction: INBOUND
+          xdm.network.ip_protocol: tcp
+          xdm.target.ipv4: 10.1.1.10
+          xdm.event.original_event_type: ASA-302013
+  - dataset: cisco_asa
+    name: cisco_asa_built_outbound_tcp
+    description: "New TCP outbound connection through the firewall (302013): source and destination."
+    match:
+      raw: "%ASA-[0-9]-302013: Built outbound TCP "
+    extract:
+      src_ip: " for [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      src_port: " for [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      dest_ip: " to [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      dest_port: " to [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      xdm.source.ipv4: " for [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      xdm.source.port: " for [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      xdm.target.ipv4: " to [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      xdm.target.port: " to [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+    set:
+      event_category: network_connection
+      asa_id: "302013"
+      direction: outbound
+      protocol: TCP
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: ASA-302013
+      xdm.event.outcome: SUCCESS
+      xdm.event.operation: built
+      xdm.network.direction: OUTBOUND
+      xdm.network.ip_protocol: tcp
+      xdm.event.description: ASA built outbound TCP connection {src_ip} to {dest_ip}:{dest_port}
+    execute: auto
+    tests:
+      - raw: "<166>Nov 16 2026 10:00:00 asa01 : %ASA-6-302013: Built outbound TCP connection 123460 for outside:203.0.113.9/51234 (203.0.113.9/51234) to inside:10.1.1.10/443 (192.0.2.1/443)"
+        expect:
+          asa_id: "302013"
+          direction: outbound
+          protocol: TCP
+          src_ip: 203.0.113.9
+          src_port: "51234"
+          dest_ip: 10.1.1.10
+          dest_port: "443"
+          xdm.network.direction: OUTBOUND
+          xdm.network.ip_protocol: tcp
+          xdm.target.ipv4: 10.1.1.10
+          xdm.event.original_event_type: ASA-302013
+  - dataset: cisco_asa
+    name: cisco_asa_built_inbound_udp
+    description: "New UDP inbound connection through the firewall (302015): source and destination."
+    match:
+      raw: "%ASA-[0-9]-302015: Built inbound UDP "
+    extract:
+      src_ip: " for [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      src_port: " for [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      dest_ip: " to [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      dest_port: " to [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      xdm.source.ipv4: " for [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      xdm.source.port: " for [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      xdm.target.ipv4: " to [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      xdm.target.port: " to [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+    set:
+      event_category: network_connection
+      asa_id: "302015"
+      direction: inbound
+      protocol: UDP
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: ASA-302015
+      xdm.event.outcome: SUCCESS
+      xdm.event.operation: built
+      xdm.network.direction: INBOUND
+      xdm.network.ip_protocol: udp
+      xdm.event.description: ASA built inbound UDP connection {src_ip} to {dest_ip}:{dest_port}
+    execute: auto
+    tests:
+      - raw: "<166>Nov 16 2026 10:00:00 asa01 : %ASA-6-302015: Built inbound UDP connection 123461 for outside:203.0.113.9/51234 (203.0.113.9/51234) to inside:10.1.1.5/40000 (192.0.2.1/40000)"
+        expect:
+          asa_id: "302015"
+          direction: inbound
+          protocol: UDP
+          src_ip: 203.0.113.9
+          src_port: "51234"
+          dest_ip: 10.1.1.5
+          dest_port: "40000"
+          xdm.network.direction: INBOUND
+          xdm.network.ip_protocol: udp
+          xdm.target.ipv4: 10.1.1.5
+          xdm.event.original_event_type: ASA-302015
+  - dataset: cisco_asa
+    name: cisco_asa_built_outbound_udp
+    description: "New UDP outbound connection through the firewall (302015): source and destination."
+    match:
+      raw: "%ASA-[0-9]-302015: Built outbound UDP "
+    extract:
+      src_ip: " for [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      src_port: " for [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      dest_ip: " to [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      dest_port: " to [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      xdm.source.ipv4: " for [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      xdm.source.port: " for [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+      xdm.target.ipv4: " to [A-Za-z0-9_.-]{1,40}:([0-9.]{7,15})/"
+      xdm.target.port: " to [A-Za-z0-9_.-]{1,40}:[0-9.]{7,15}/([0-9]{1,5}) "
+    set:
+      event_category: network_connection
+      asa_id: "302015"
+      direction: outbound
+      protocol: UDP
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: ASA-302015
+      xdm.event.outcome: SUCCESS
+      xdm.event.operation: built
+      xdm.network.direction: OUTBOUND
+      xdm.network.ip_protocol: udp
+      xdm.event.description: ASA built outbound UDP connection {src_ip} to {dest_ip}:{dest_port}
+    execute: auto
+    tests:
+      - raw: "<166>Nov 16 2026 10:00:00 asa01 : %ASA-6-302015: Built outbound UDP connection 123457 for outside:203.0.113.9/51234 (203.0.113.9/51234) to inside:10.1.1.5/40000 (192.0.2.1/40000)"
+        expect:
+          asa_id: "302015"
+          direction: outbound
+          protocol: UDP
+          src_ip: 203.0.113.9
+          src_port: "51234"
+          dest_ip: 10.1.1.5
+          dest_port: "40000"
+          xdm.network.direction: OUTBOUND
+          xdm.network.ip_protocol: udp
+          xdm.target.ipv4: 10.1.1.5
+          xdm.event.original_event_type: ASA-302015
+  - dataset: cisco_asa
+    name: cisco_asa_aaa_success
+    description: AAA (VPN and firewall) login that succeeded (113004), with the user and the client address.
+    match:
+      raw: "%ASA-[0-9]-113004: AAA user authentication Successful"
+    extract:
+      user: " user = ([^ :]{1,100})"
+      reason: "reason = ([A-Za-z0-9][^:]{0,78}?) :"
+      aaa_server: server = *([0-9.]{7,15})
+      src_ip: user IP = ([0-9.]{7,15})
+      xdm.target.user.username: " user = ([^ :]{1,100})"
+      xdm.event.outcome_reason: "reason = ([A-Za-z0-9][^:]{0,78}?) :"
+      xdm.source.ipv4: user IP = ([0-9.]{7,15})
+    set:
+      event_category: authentication
+      asa_id: "113004"
+      event_outcome: success
+      xdm.event.type: authentication
+      xdm.event.original_event_type: ASA-113004
+      xdm.event.outcome: SUCCESS
+      xdm.event.description: ASA AAA authentication success for {user}
+    execute: auto
+    tests:
+      - raw: "<166>Nov 16 2026 10:00:00 asa01 : %ASA-6-113004: AAA user authentication Successful : server =  10.1.1.2 : user = jsmith"
+        expect:
+          asa_id: "113004"
+          event_outcome: success
+          user: jsmith
+          aaa_server: 10.1.1.2
+          xdm.event.type: authentication
+          xdm.event.outcome: SUCCESS
+          xdm.target.user.username: jsmith
+  - dataset: cisco_asa
+    name: cisco_asa_aaa_rejected
+    description: AAA (VPN and firewall) login that was rejected (113005), with the user, the reason and the client address.
+    match:
+      raw: "%ASA-[0-9]-113005: AAA user authentication Rejected"
+    extract:
+      user: " user = ([^ :]{1,100})"
+      reason: "reason = ([A-Za-z0-9][^:]{0,78}?) :"
+      aaa_server: server = *([0-9.]{7,15})
+      src_ip: user IP = ([0-9.]{7,15})
+      xdm.target.user.username: " user = ([^ :]{1,100})"
+      xdm.event.outcome_reason: "reason = ([A-Za-z0-9][^:]{0,78}?) :"
+      xdm.source.ipv4: user IP = ([0-9.]{7,15})
+    set:
+      event_category: authentication
+      asa_id: "113005"
+      event_outcome: failure
+      xdm.event.type: authentication
+      xdm.event.original_event_type: ASA-113005
+      xdm.event.outcome: FAILED
+      xdm.event.description: ASA AAA authentication failure for {user}
+    execute: auto
+    tests:
+      - raw: "<166>Nov 16 2026 10:00:00 asa01 : %ASA-6-113005: AAA user authentication Rejected : reason = Invalid password : server = 10.1.1.2 : user = jsmith : user IP = 203.0.113.9"
+        expect:
+          asa_id: "113005"
+          event_outcome: failure
+          user: jsmith
+          aaa_server: 10.1.1.2
+          xdm.event.type: authentication
+          xdm.event.outcome: FAILED
+          xdm.target.user.username: jsmith
+          reason: Invalid password
+          src_ip: 203.0.113.9
+          xdm.source.ipv4: 203.0.113.9
+          xdm.event.outcome_reason: Invalid password
+        fires:
+          - login-guessing
+  - dataset: cisco_asa
+    name: cisco_asa_mgmt_login_permitted
+    description: SSH, Telnet or ASDM login to the firewall itself that was permitted (605005).
+    match:
+      raw: "%ASA-[0-9]-605005: Login permitted"
+    extract:
+      src_ip: " from ([0-9.]{7,15})/"
+      service: /([a-z]{2,10}) for user
+      user: for user "([^"]{1,100})"
+      xdm.source.ipv4: " from ([0-9.]{7,15})/"
+      xdm.event.operation: /([a-z]{2,10}) for user
+      xdm.target.user.username: for user "([^"]{1,100})"
+    set:
+      event_category: authentication
+      asa_id: "605005"
+      event_outcome: success
+      xdm.event.type: authentication
+      xdm.event.original_event_type: ASA-605005
+      xdm.event.outcome: SUCCESS
+      xdm.event.description: ASA management login success for {user} over {service}
+    execute: auto
+    tests:
+      - raw: '<166>Nov 16 2026 10:00:00 asa01 : %ASA-6-605005: Login permitted from 203.0.113.9/51234 to inside:10.1.1.1/ssh for user "admin"'
+        expect:
+          asa_id: "605005"
+          event_outcome: success
+          src_ip: 203.0.113.9
+          service: ssh
+          user: admin
+          xdm.event.outcome: SUCCESS
+          xdm.target.user.username: admin
+          xdm.event.operation: ssh
+        fires:
+          - management-login
+  - dataset: cisco_asa
+    name: cisco_asa_mgmt_login_denied
+    description: SSH, Telnet or ASDM login to the firewall itself that was denied (605004).
+    match:
+      raw: "%ASA-[0-9]-605004: Login denied"
+    extract:
+      src_ip: " from ([0-9.]{7,15})/"
+      service: /([a-z]{2,10}) for user
+      user: for user "([^"]{1,100})"
+      xdm.source.ipv4: " from ([0-9.]{7,15})/"
+      xdm.event.operation: /([a-z]{2,10}) for user
+      xdm.target.user.username: for user "([^"]{1,100})"
+    set:
+      event_category: authentication
+      asa_id: "605004"
+      event_outcome: failure
+      xdm.event.type: authentication
+      xdm.event.original_event_type: ASA-605004
+      xdm.event.outcome: FAILED
+      xdm.event.description: ASA management login failure for {user} over {service}
+    execute: auto
+    tests:
+      - raw: '<166>Nov 16 2026 10:00:00 asa01 : %ASA-6-605004: Login denied from 203.0.113.9/51234 to inside:10.1.1.1/ssh for user "admin"'
+        expect:
+          asa_id: "605004"
+          event_outcome: failure
+          src_ip: 203.0.113.9
+          service: ssh
+          user: admin
+          xdm.event.outcome: FAILED
+          xdm.target.user.username: admin
+          xdm.event.operation: ssh
+        fires:
+          - login-guessing
+rules:
+  - key: login-guessing
+    name: "ASA: repeated failed VPN or management logins"
+    description: Five or more rejected AAA logins or denied management logins from one address in 10 minutes. Password guessing against the VPN or the firewall.
+    kind: correlation
+    severity: high
+    category: Credential Access
+    mitre:
+      - T1110
+    definition:
+      regex: ""
+      source_type: ""
+      filters: []
+      xql: xdm.event.type = "authentication" and xdm.event.outcome = "FAILED" and xdm.event.original_event_type ~= "^ASA-(1130|6050)"
+      group_by: field:xdm.source.ipv4
+      threshold: 5
+      window_minutes: 10
+      run_every_minutes: 1
+      mode: realtime
+      suppression:
+        enabled: true
+        minutes: 60
+  - key: deny-flood
+    name: "ASA: many denied connections from one address"
+    description: One source had 100 or more connections denied by an access list in 5 minutes. Often a scan.
+    kind: correlation
+    severity: medium
+    category: Discovery
+    mitre:
+      - T1046
+    definition:
+      regex: ""
+      source_type: ""
+      filters: []
+      xql: xdm.event.original_event_type = "ASA-106023"
+      group_by: field:xdm.source.ipv4
+      threshold: 100
+      window_minutes: 5
+      run_every_minutes: 1
+      mode: realtime
+      suppression:
+        enabled: true
+        minutes: 60
+  - key: management-login
+    name: "ASA: management login to the firewall"
+    description: "Someone logged in to the firewall itself (SSH, Telnet or ASDM). Informational: check it was an administrator."
+    kind: bioc
+    severity: low
+    category: Initial Access
+    mitre:
+      - T1078
+    definition:
+      regex: ""
+      source_type: ""
+      filters: []
+      xql: xdm.event.original_event_type = "ASA-605005"
+      group_by: field:xdm.source.ipv4
+      threshold: 1
+      window_minutes: 5
+      run_every_minutes: 1
+      mode: realtime
+      suppression:
+        enabled: true
+        minutes: 30
+history:
+  - version: 1.1.0
+    released: 2026-11-28
+    notes: Nine sourcetypes (dataset cisco_asa) replace the four parsers and write the data model fields themselves; detections unchanged. Needs an ASIX version with xdm fields in sourcetypes.
+  - version: 1.0.0
+    released: 2026-11-16
+    notes: "First release: four parsers (deny, connection, AAA, management login), data model mapping, three detections."

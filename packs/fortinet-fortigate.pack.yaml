@@ -1,0 +1,690 @@
+# ASIX content pack. Check it with: node scripts/pack-tool.js check <folder>
+id: fortinet-fortigate
+name: Fortinet FortiGate firewall
+description: Reads FortiGate syslog (forward traffic, administrator logins, IPS detections) into the ASIX data model and watches for admin password guessing, blocked critical attacks and deny floods.
+version: 1.1.0
+audience: enterprise
+publisher:
+  name: ASIX
+certification: community
+supported_by: community
+tags:
+  - fortinet
+  - fortigate
+  - firewall
+  - network
+sources:
+  - FortiGate syslog in the default key=value format (config log syslogd setting; traffic, event and utm logs)
+sourcetypes:
+  - dataset: fortinet_fortigate
+    name: fortigate_traffic_allowed_tcp
+    description: "Forward traffic the FortiGate allowed, TCP: source, destination, interfaces, policy, service and action."
+    match:
+      raw: |-
+        [ ]type="traffic"[^
+        ]{0,500}[ ]proto=6[ ]
+      message: '[ ]action="(?:accept|allow|close|start|client-rst|server-rst|timeout)"'
+    extract:
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      dest_ip: "[ ]dstip=([0-9a-fA-F:.]{2,45})"
+      src_port: "[ ]srcport=([0-9]{1,5})"
+      dest_port: "[ ]dstport=([0-9]{1,5})"
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.target.ipv4: "[ ]dstip=([0-9.]{7,15}) "
+      xdm.target.ipv6: "[ ]dstip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.source.port: "[ ]srcport=([0-9]{1,5})"
+      xdm.target.port: "[ ]dstport=([0-9]{1,5})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      fgt_proto: "[ ]proto=([0-9]{1,3})"
+      fgt_action: '[ ]action="([^"]{1,30})"'
+      fgt_policy: "[ ]policyid=([0-9]{1,10})"
+      fgt_service: '[ ]service="([^"]{1,60})"'
+      src_intf: '[ ]srcintf="([^"]{1,60})"'
+      dest_intf: '[ ]dstintf="([^"]{1,60})"'
+      xdm.event.operation: '[ ]action="([^"]{1,30})"'
+    set:
+      event_category: network_connection
+      protocol: tcp
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: fortigate-traffic
+      xdm.event.outcome: SUCCESS
+      xdm.network.ip_protocol: tcp
+      xdm.event.description: FortiGate {fgt_action} {protocol} {src_ip} to {dest_ip}:{dest_port} ({fgt_service}, policy {fgt_policy})
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: traffic
+    tests:
+      - raw: <189>date=2026-11-16 time=10:00:00 devname="FGT-01" devid="FGT60E4Q16000000" logid="0000000013" type="traffic" subtype="forward" level="notice" vd="root" srcip=203.0.113.9 srcport=51234 srcintf="wan1" dstip=10.1.1.10 dstport=443 dstintf="lan" policyid=12 proto=6 action="accept" service="HTTPS" sentbyte=5234 rcvdbyte=1203
+        expect:
+          src_ip: 203.0.113.9
+          dest_ip: 10.1.1.10
+          protocol: tcp
+          fgt_action: accept
+          xdm.event.outcome: SUCCESS
+          xdm.network.ip_protocol: tcp
+          xdm.observer.name: FGT-01
+          xdm.event.original_event_type: fortigate-traffic
+  - dataset: fortinet_fortigate
+    name: fortigate_traffic_allowed_udp
+    description: "Forward traffic the FortiGate allowed, UDP: source, destination, interfaces, policy, service and action."
+    match:
+      raw: |-
+        [ ]type="traffic"[^
+        ]{0,500}[ ]proto=17[ ]
+      message: '[ ]action="(?:accept|allow|close|start|client-rst|server-rst|timeout)"'
+    extract:
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      dest_ip: "[ ]dstip=([0-9a-fA-F:.]{2,45})"
+      src_port: "[ ]srcport=([0-9]{1,5})"
+      dest_port: "[ ]dstport=([0-9]{1,5})"
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.target.ipv4: "[ ]dstip=([0-9.]{7,15}) "
+      xdm.target.ipv6: "[ ]dstip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.source.port: "[ ]srcport=([0-9]{1,5})"
+      xdm.target.port: "[ ]dstport=([0-9]{1,5})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      fgt_proto: "[ ]proto=([0-9]{1,3})"
+      fgt_action: '[ ]action="([^"]{1,30})"'
+      fgt_policy: "[ ]policyid=([0-9]{1,10})"
+      fgt_service: '[ ]service="([^"]{1,60})"'
+      src_intf: '[ ]srcintf="([^"]{1,60})"'
+      dest_intf: '[ ]dstintf="([^"]{1,60})"'
+      xdm.event.operation: '[ ]action="([^"]{1,30})"'
+    set:
+      event_category: network_connection
+      protocol: udp
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: fortigate-traffic
+      xdm.event.outcome: SUCCESS
+      xdm.network.ip_protocol: udp
+      xdm.event.description: FortiGate {fgt_action} {protocol} {src_ip} to {dest_ip}:{dest_port} ({fgt_service}, policy {fgt_policy})
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: traffic
+    tests:
+      - raw: <189>date=2026-11-16 time=10:00:00 devname="FGT-01" devid="FGT60E4Q16000000" logid="0000000013" type="traffic" subtype="forward" level="notice" vd="root" srcip=203.0.113.9 srcport=51234 srcintf="wan1" dstip=10.1.1.10 dstport=443 dstintf="lan" policyid=12 proto=17 action="accept" service="HTTPS" sentbyte=5234 rcvdbyte=1203
+        expect:
+          src_ip: 203.0.113.9
+          dest_ip: 10.1.1.10
+          protocol: udp
+          fgt_action: accept
+          xdm.event.outcome: SUCCESS
+          xdm.network.ip_protocol: udp
+          xdm.observer.name: FGT-01
+          xdm.event.original_event_type: fortigate-traffic
+  - dataset: fortinet_fortigate
+    name: fortigate_traffic_allowed_icmp
+    description: "Forward traffic the FortiGate allowed, ICMP: source, destination, interfaces, policy, service and action."
+    match:
+      raw: |-
+        [ ]type="traffic"[^
+        ]{0,500}[ ]proto=1[ ]
+      message: '[ ]action="(?:accept|allow|close|start|client-rst|server-rst|timeout)"'
+    extract:
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      dest_ip: "[ ]dstip=([0-9a-fA-F:.]{2,45})"
+      src_port: "[ ]srcport=([0-9]{1,5})"
+      dest_port: "[ ]dstport=([0-9]{1,5})"
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.target.ipv4: "[ ]dstip=([0-9.]{7,15}) "
+      xdm.target.ipv6: "[ ]dstip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.source.port: "[ ]srcport=([0-9]{1,5})"
+      xdm.target.port: "[ ]dstport=([0-9]{1,5})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      fgt_proto: "[ ]proto=([0-9]{1,3})"
+      fgt_action: '[ ]action="([^"]{1,30})"'
+      fgt_policy: "[ ]policyid=([0-9]{1,10})"
+      fgt_service: '[ ]service="([^"]{1,60})"'
+      src_intf: '[ ]srcintf="([^"]{1,60})"'
+      dest_intf: '[ ]dstintf="([^"]{1,60})"'
+      xdm.event.operation: '[ ]action="([^"]{1,30})"'
+    set:
+      event_category: network_connection
+      protocol: icmp
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: fortigate-traffic
+      xdm.event.outcome: SUCCESS
+      xdm.network.ip_protocol: icmp
+      xdm.event.description: FortiGate {fgt_action} {protocol} {src_ip} to {dest_ip}:{dest_port} ({fgt_service}, policy {fgt_policy})
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: traffic
+    tests:
+      - raw: <189>date=2026-11-16 time=10:00:00 devname="FGT-01" devid="FGT60E4Q16000000" logid="0000000013" type="traffic" subtype="forward" level="notice" vd="root" srcip=203.0.113.9 srcport=51234 srcintf="wan1" dstip=10.1.1.10 dstport=443 dstintf="lan" policyid=12 proto=1 action="accept" service="HTTPS" sentbyte=5234 rcvdbyte=1203
+        expect:
+          src_ip: 203.0.113.9
+          dest_ip: 10.1.1.10
+          protocol: icmp
+          fgt_action: accept
+          xdm.event.outcome: SUCCESS
+          xdm.network.ip_protocol: icmp
+          xdm.observer.name: FGT-01
+          xdm.event.original_event_type: fortigate-traffic
+  - dataset: fortinet_fortigate
+    name: fortigate_traffic_allowed_other
+    description: "Forward traffic the FortiGate allowed, any protocol other than TCP, UDP and ICMP: source, destination, interfaces, policy, service and action."
+    match:
+      raw: |-
+        [ ]type="traffic"[^
+        ]{0,500}[ ]proto=(?!(?:6|17|1)[ ])
+      message: '[ ]action="(?:accept|allow|close|start|client-rst|server-rst|timeout)"'
+    extract:
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      dest_ip: "[ ]dstip=([0-9a-fA-F:.]{2,45})"
+      src_port: "[ ]srcport=([0-9]{1,5})"
+      dest_port: "[ ]dstport=([0-9]{1,5})"
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.target.ipv4: "[ ]dstip=([0-9.]{7,15}) "
+      xdm.target.ipv6: "[ ]dstip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.source.port: "[ ]srcport=([0-9]{1,5})"
+      xdm.target.port: "[ ]dstport=([0-9]{1,5})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      fgt_proto: "[ ]proto=([0-9]{1,3})"
+      fgt_action: '[ ]action="([^"]{1,30})"'
+      fgt_policy: "[ ]policyid=([0-9]{1,10})"
+      fgt_service: '[ ]service="([^"]{1,60})"'
+      src_intf: '[ ]srcintf="([^"]{1,60})"'
+      dest_intf: '[ ]dstintf="([^"]{1,60})"'
+      xdm.event.operation: '[ ]action="([^"]{1,30})"'
+    set:
+      event_category: network_connection
+      protocol: "{fgt_proto}"
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: fortigate-traffic
+      xdm.event.outcome: SUCCESS
+      xdm.network.ip_protocol: "{fgt_proto}"
+      xdm.event.description: FortiGate {fgt_action} {protocol} {src_ip} to {dest_ip}:{dest_port} ({fgt_service}, policy {fgt_policy})
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: traffic
+    tests:
+      - raw: <189>date=2026-11-16 time=10:00:00 devname="FGT-01" devid="FGT60E4Q16000000" logid="0000000013" type="traffic" subtype="forward" level="notice" vd="root" srcip=203.0.113.9 srcport=51234 srcintf="wan1" dstip=10.1.1.10 dstport=443 dstintf="lan" policyid=12 proto=47 action="accept" service="HTTPS" sentbyte=5234 rcvdbyte=1203
+        expect:
+          src_ip: 203.0.113.9
+          dest_ip: 10.1.1.10
+          protocol: "47"
+          fgt_action: accept
+          xdm.event.outcome: SUCCESS
+          xdm.network.ip_protocol: "47"
+          xdm.observer.name: FGT-01
+          xdm.event.original_event_type: fortigate-traffic
+  - dataset: fortinet_fortigate
+    name: fortigate_traffic_denied_tcp
+    description: "Forward traffic the FortiGate denied or dropped, TCP: source, destination, interfaces, policy, service and action."
+    match:
+      raw: |-
+        [ ]type="traffic"[^
+        ]{0,500}[ ]proto=6[ ]
+      message: '[ ]action="(?!(?:accept|allow|close|start|client-rst|server-rst|timeout)")'
+    extract:
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      dest_ip: "[ ]dstip=([0-9a-fA-F:.]{2,45})"
+      src_port: "[ ]srcport=([0-9]{1,5})"
+      dest_port: "[ ]dstport=([0-9]{1,5})"
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.target.ipv4: "[ ]dstip=([0-9.]{7,15}) "
+      xdm.target.ipv6: "[ ]dstip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.source.port: "[ ]srcport=([0-9]{1,5})"
+      xdm.target.port: "[ ]dstport=([0-9]{1,5})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      fgt_proto: "[ ]proto=([0-9]{1,3})"
+      fgt_action: '[ ]action="([^"]{1,30})"'
+      fgt_policy: "[ ]policyid=([0-9]{1,10})"
+      fgt_service: '[ ]service="([^"]{1,60})"'
+      src_intf: '[ ]srcintf="([^"]{1,60})"'
+      dest_intf: '[ ]dstintf="([^"]{1,60})"'
+      xdm.event.operation: '[ ]action="([^"]{1,30})"'
+    set:
+      event_category: network_connection
+      protocol: tcp
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: fortigate-traffic
+      xdm.event.outcome: FAILED
+      xdm.network.ip_protocol: tcp
+      xdm.event.description: FortiGate {fgt_action} {protocol} {src_ip} to {dest_ip}:{dest_port} ({fgt_service}, policy {fgt_policy})
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: traffic
+    tests:
+      - raw: <189>date=2026-11-16 time=10:00:05 devname="FGT-01" devid="FGT60E4Q16000000" logid="0000000013" type="traffic" subtype="forward" level="warning" vd="root" srcip=198.51.100.7 srcport=40022 srcintf="wan1" dstip=10.1.1.20 dstport=3389 dstintf="lan" policyid=0 proto=6 action="deny" service="RDP"
+        expect:
+          src_ip: 198.51.100.7
+          dest_ip: 10.1.1.20
+          protocol: tcp
+          fgt_action: deny
+          xdm.event.outcome: FAILED
+          xdm.network.ip_protocol: tcp
+          xdm.observer.name: FGT-01
+          xdm.event.original_event_type: fortigate-traffic
+        fires:
+          - deny-flood
+  - dataset: fortinet_fortigate
+    name: fortigate_traffic_denied_udp
+    description: "Forward traffic the FortiGate denied or dropped, UDP: source, destination, interfaces, policy, service and action."
+    match:
+      raw: |-
+        [ ]type="traffic"[^
+        ]{0,500}[ ]proto=17[ ]
+      message: '[ ]action="(?!(?:accept|allow|close|start|client-rst|server-rst|timeout)")'
+    extract:
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      dest_ip: "[ ]dstip=([0-9a-fA-F:.]{2,45})"
+      src_port: "[ ]srcport=([0-9]{1,5})"
+      dest_port: "[ ]dstport=([0-9]{1,5})"
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.target.ipv4: "[ ]dstip=([0-9.]{7,15}) "
+      xdm.target.ipv6: "[ ]dstip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.source.port: "[ ]srcport=([0-9]{1,5})"
+      xdm.target.port: "[ ]dstport=([0-9]{1,5})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      fgt_proto: "[ ]proto=([0-9]{1,3})"
+      fgt_action: '[ ]action="([^"]{1,30})"'
+      fgt_policy: "[ ]policyid=([0-9]{1,10})"
+      fgt_service: '[ ]service="([^"]{1,60})"'
+      src_intf: '[ ]srcintf="([^"]{1,60})"'
+      dest_intf: '[ ]dstintf="([^"]{1,60})"'
+      xdm.event.operation: '[ ]action="([^"]{1,30})"'
+    set:
+      event_category: network_connection
+      protocol: udp
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: fortigate-traffic
+      xdm.event.outcome: FAILED
+      xdm.network.ip_protocol: udp
+      xdm.event.description: FortiGate {fgt_action} {protocol} {src_ip} to {dest_ip}:{dest_port} ({fgt_service}, policy {fgt_policy})
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: traffic
+    tests:
+      - raw: <189>date=2026-11-16 time=10:00:05 devname="FGT-01" devid="FGT60E4Q16000000" logid="0000000013" type="traffic" subtype="forward" level="warning" vd="root" srcip=198.51.100.7 srcport=40022 srcintf="wan1" dstip=10.1.1.20 dstport=3389 dstintf="lan" policyid=0 proto=17 action="deny" service="RDP"
+        expect:
+          src_ip: 198.51.100.7
+          dest_ip: 10.1.1.20
+          protocol: udp
+          fgt_action: deny
+          xdm.event.outcome: FAILED
+          xdm.network.ip_protocol: udp
+          xdm.observer.name: FGT-01
+          xdm.event.original_event_type: fortigate-traffic
+        fires:
+          - deny-flood
+  - dataset: fortinet_fortigate
+    name: fortigate_traffic_denied_icmp
+    description: "Forward traffic the FortiGate denied or dropped, ICMP: source, destination, interfaces, policy, service and action."
+    match:
+      raw: |-
+        [ ]type="traffic"[^
+        ]{0,500}[ ]proto=1[ ]
+      message: '[ ]action="(?!(?:accept|allow|close|start|client-rst|server-rst|timeout)")'
+    extract:
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      dest_ip: "[ ]dstip=([0-9a-fA-F:.]{2,45})"
+      src_port: "[ ]srcport=([0-9]{1,5})"
+      dest_port: "[ ]dstport=([0-9]{1,5})"
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.target.ipv4: "[ ]dstip=([0-9.]{7,15}) "
+      xdm.target.ipv6: "[ ]dstip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.source.port: "[ ]srcport=([0-9]{1,5})"
+      xdm.target.port: "[ ]dstport=([0-9]{1,5})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      fgt_proto: "[ ]proto=([0-9]{1,3})"
+      fgt_action: '[ ]action="([^"]{1,30})"'
+      fgt_policy: "[ ]policyid=([0-9]{1,10})"
+      fgt_service: '[ ]service="([^"]{1,60})"'
+      src_intf: '[ ]srcintf="([^"]{1,60})"'
+      dest_intf: '[ ]dstintf="([^"]{1,60})"'
+      xdm.event.operation: '[ ]action="([^"]{1,30})"'
+    set:
+      event_category: network_connection
+      protocol: icmp
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: fortigate-traffic
+      xdm.event.outcome: FAILED
+      xdm.network.ip_protocol: icmp
+      xdm.event.description: FortiGate {fgt_action} {protocol} {src_ip} to {dest_ip}:{dest_port} ({fgt_service}, policy {fgt_policy})
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: traffic
+    tests:
+      - raw: <189>date=2026-11-16 time=10:00:05 devname="FGT-01" devid="FGT60E4Q16000000" logid="0000000013" type="traffic" subtype="forward" level="warning" vd="root" srcip=198.51.100.7 srcport=40022 srcintf="wan1" dstip=10.1.1.20 dstport=3389 dstintf="lan" policyid=0 proto=1 action="deny" service="RDP"
+        expect:
+          src_ip: 198.51.100.7
+          dest_ip: 10.1.1.20
+          protocol: icmp
+          fgt_action: deny
+          xdm.event.outcome: FAILED
+          xdm.network.ip_protocol: icmp
+          xdm.observer.name: FGT-01
+          xdm.event.original_event_type: fortigate-traffic
+        fires:
+          - deny-flood
+  - dataset: fortinet_fortigate
+    name: fortigate_traffic_denied_other
+    description: "Forward traffic the FortiGate denied or dropped, any protocol other than TCP, UDP and ICMP: source, destination, interfaces, policy, service and action."
+    match:
+      raw: |-
+        [ ]type="traffic"[^
+        ]{0,500}[ ]proto=(?!(?:6|17|1)[ ])
+      message: '[ ]action="(?!(?:accept|allow|close|start|client-rst|server-rst|timeout)")'
+    extract:
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      dest_ip: "[ ]dstip=([0-9a-fA-F:.]{2,45})"
+      src_port: "[ ]srcport=([0-9]{1,5})"
+      dest_port: "[ ]dstport=([0-9]{1,5})"
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.target.ipv4: "[ ]dstip=([0-9.]{7,15}) "
+      xdm.target.ipv6: "[ ]dstip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.source.port: "[ ]srcport=([0-9]{1,5})"
+      xdm.target.port: "[ ]dstport=([0-9]{1,5})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      fgt_proto: "[ ]proto=([0-9]{1,3})"
+      fgt_action: '[ ]action="([^"]{1,30})"'
+      fgt_policy: "[ ]policyid=([0-9]{1,10})"
+      fgt_service: '[ ]service="([^"]{1,60})"'
+      src_intf: '[ ]srcintf="([^"]{1,60})"'
+      dest_intf: '[ ]dstintf="([^"]{1,60})"'
+      xdm.event.operation: '[ ]action="([^"]{1,30})"'
+    set:
+      event_category: network_connection
+      protocol: "{fgt_proto}"
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: fortigate-traffic
+      xdm.event.outcome: FAILED
+      xdm.network.ip_protocol: "{fgt_proto}"
+      xdm.event.description: FortiGate {fgt_action} {protocol} {src_ip} to {dest_ip}:{dest_port} ({fgt_service}, policy {fgt_policy})
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: traffic
+    tests:
+      - raw: <189>date=2026-11-16 time=10:00:05 devname="FGT-01" devid="FGT60E4Q16000000" logid="0000000013" type="traffic" subtype="forward" level="warning" vd="root" srcip=198.51.100.7 srcport=40022 srcintf="wan1" dstip=10.1.1.20 dstport=3389 dstintf="lan" policyid=0 proto=47 action="deny" service="RDP"
+        expect:
+          src_ip: 198.51.100.7
+          dest_ip: 10.1.1.20
+          protocol: "47"
+          fgt_action: deny
+          xdm.event.outcome: FAILED
+          xdm.network.ip_protocol: "47"
+          xdm.observer.name: FGT-01
+          xdm.event.original_event_type: fortigate-traffic
+        fires:
+          - deny-flood
+  - dataset: fortinet_fortigate
+    name: fortigate_admin_login_success
+    description: Login to the FortiGate web interface or SSH that succeeded, with the account, the client address and the reason.
+    match:
+      raw: '[ ]type="event"'
+      message: |-
+        action="login"[^
+        ]{0,200} status="success"
+    extract:
+      user: '[ ]user="([^"]{1,100})"'
+      fgt_status: '[ ]status="([^"]{1,20})"'
+      reason: '[ ]reason="([^"]{1,60})"'
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      xdm.target.user.username: '[ ]user="([^"]{1,100})"'
+      xdm.event.outcome_reason: '[ ]reason="([^"]{1,60})"'
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+    set:
+      event_category: authentication
+      event_outcome: success
+      xdm.event.type: authentication
+      xdm.event.original_event_type: fortigate-login
+      xdm.event.outcome: SUCCESS
+      xdm.event.description: FortiGate administrator login success for {user}
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: admin-login
+    tests:
+      - raw: <189>date=2026-11-16 time=10:02:00 devname="FGT-01" devid="FGT60E4Q16000000" logid="0100032001" type="event" subtype="system" level="information" vd="root" logdesc="Admin login successful" user="admin" ui="https(10.1.1.50)" method="https" srcip=10.1.1.50 dstip=10.1.1.1 action="login" status="success" reason="none" msg="Administrator admin logged in successfully from https(10.1.1.50)"
+        expect:
+          user: admin
+          event_outcome: success
+          xdm.event.type: authentication
+          xdm.event.outcome: SUCCESS
+          xdm.target.user.username: admin
+          xdm.event.original_event_type: fortigate-login
+          src_ip: 10.1.1.50
+          xdm.source.ipv4: 10.1.1.50
+  - dataset: fortinet_fortigate
+    name: fortigate_admin_login_failed
+    description: Login to the FortiGate web interface or SSH that failed, with the account, the client address and the reason.
+    match:
+      raw: '[ ]type="event"'
+      message: |-
+        action="login"(?![^
+        ]{0,200} status="success")
+    extract:
+      user: '[ ]user="([^"]{1,100})"'
+      fgt_status: '[ ]status="([^"]{1,20})"'
+      reason: '[ ]reason="([^"]{1,60})"'
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      xdm.target.user.username: '[ ]user="([^"]{1,100})"'
+      xdm.event.outcome_reason: '[ ]reason="([^"]{1,60})"'
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+    set:
+      event_category: authentication
+      event_outcome: failure
+      xdm.event.type: authentication
+      xdm.event.original_event_type: fortigate-login
+      xdm.event.outcome: FAILED
+      xdm.event.description: FortiGate administrator login failure for {user}
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: admin-login
+    tests:
+      - raw: <188>date=2026-11-16 time=10:01:00 devname="FGT-01" devid="FGT60E4Q16000000" logid="0100032002" type="event" subtype="system" level="alert" vd="root" logdesc="Admin login failed" sn="0" user="admin" ui="https(203.0.113.9)" method="https" srcip=203.0.113.9 dstip=10.1.1.1 action="login" status="failed" reason="passwd_invalid" msg="Administrator admin login failed from https(203.0.113.9) because of invalid password"
+        expect:
+          user: admin
+          event_outcome: failure
+          xdm.event.type: authentication
+          xdm.event.outcome: FAILED
+          xdm.target.user.username: admin
+          xdm.event.original_event_type: fortigate-login
+          fgt_status: failed
+          reason: passwd_invalid
+          src_ip: 203.0.113.9
+          xdm.source.ipv4: 203.0.113.9
+          xdm.event.outcome_reason: passwd_invalid
+        fires:
+          - admin-login-guessing
+  - dataset: fortinet_fortigate
+    name: fortigate_ips_blocked
+    description: "Intrusion prevention signatures that fired and were blocked or reset: attack name, severity, action taken, source and destination."
+    match:
+      raw: |-
+        [ ]type="utm"[^
+        ]{0,300} subtype="(?:ips|anomaly)"
+      message: '[ ]action="(?:dropped|blocked|reset|clear_session|pass_session)"'
+    extract:
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      dest_ip: "[ ]dstip=([0-9a-fA-F:.]{2,45})"
+      src_port: "[ ]srcport=([0-9]{1,5})"
+      dest_port: "[ ]dstport=([0-9]{1,5})"
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.target.ipv4: "[ ]dstip=([0-9.]{7,15}) "
+      xdm.target.ipv6: "[ ]dstip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.source.port: "[ ]srcport=([0-9]{1,5})"
+      xdm.target.port: "[ ]dstport=([0-9]{1,5})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      attack_name: '[ ]attack="([^"]{1,150})"'
+      threat_severity: '[ ]severity="([^"]{1,12})"'
+      fgt_action: '[ ]action="([^"]{1,30})"'
+      xdm.event.operation: '[ ]action="([^"]{1,30})"'
+    set:
+      event_category: threat
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: fortigate-ips
+      xdm.event.outcome: FAILED
+      xdm.event.description: FortiGate IPS {attack_name} ({threat_severity}, {fgt_action})
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: ips
+    tests:
+      - raw: <188>date=2026-11-16 time=10:03:00 devname="FGT-01" devid="FGT60E4Q16000000" logid="0419016384" type="utm" subtype="ips" eventtype="signature" level="alert" vd="root" severity="critical" srcip=203.0.113.9 srcport=51240 dstip=10.1.1.10 dstport=80 proto=6 action="dropped" attack="Apache.Log4j.Error.Log.Remote.Code.Execution" direction="incoming"
+        expect:
+          attack_name: Apache.Log4j.Error.Log.Remote.Code.Execution
+          threat_severity: critical
+          src_ip: 203.0.113.9
+          dest_ip: 10.1.1.10
+          dest_port: "80"
+          xdm.event.original_event_type: fortigate-ips
+          xdm.event.outcome: FAILED
+          xdm.target.ipv4: 10.1.1.10
+          fgt_action: dropped
+        fires:
+          - ips-critical
+  - dataset: fortinet_fortigate
+    name: fortigate_ips_detected
+    description: "Intrusion prevention signatures that fired and were only logged (the traffic was not stopped): attack name, severity, action taken, source and destination."
+    match:
+      raw: |-
+        [ ]type="utm"[^
+        ]{0,300} subtype="(?:ips|anomaly)"
+      message: '[ ]action="(?!(?:dropped|blocked|reset|clear_session|pass_session)")'
+    extract:
+      src_ip: "[ ]srcip=([0-9a-fA-F:.]{2,45})"
+      dest_ip: "[ ]dstip=([0-9a-fA-F:.]{2,45})"
+      src_port: "[ ]srcport=([0-9]{1,5})"
+      dest_port: "[ ]dstport=([0-9]{1,5})"
+      xdm.source.ipv4: "[ ]srcip=([0-9.]{7,15}) "
+      xdm.source.ipv6: "[ ]srcip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.target.ipv4: "[ ]dstip=([0-9.]{7,15}) "
+      xdm.target.ipv6: "[ ]dstip=([0-9a-fA-F]{0,4}:[0-9a-fA-F:.]{2,44}) "
+      xdm.source.port: "[ ]srcport=([0-9]{1,5})"
+      xdm.target.port: "[ ]dstport=([0-9]{1,5})"
+      fgt_device: '[ ]devname="([^"]{1,60})"'
+      xdm.observer.name: '[ ]devname="([^"]{1,60})"'
+      attack_name: '[ ]attack="([^"]{1,150})"'
+      threat_severity: '[ ]severity="([^"]{1,12})"'
+      fgt_action: '[ ]action="([^"]{1,30})"'
+      xdm.event.operation: '[ ]action="([^"]{1,30})"'
+    set:
+      event_category: threat
+      xdm.event.type: network_connection
+      xdm.event.original_event_type: fortigate-ips
+      xdm.event.outcome: SUCCESS
+      xdm.event.description: FortiGate IPS {attack_name} ({threat_severity}, {fgt_action})
+    execute: auto
+    sigma_logsource:
+      product: fortinet
+      service: ips
+    tests:
+      - raw: <188>date=2026-11-16 time=10:03:00 devname="FGT-01" devid="FGT60E4Q16000000" logid="0419016384" type="utm" subtype="ips" eventtype="signature" level="alert" vd="root" severity="critical" srcip=203.0.113.9 srcport=51240 dstip=10.1.1.10 dstport=80 proto=6 action="detected" attack="Apache.Log4j.Error.Log.Remote.Code.Execution" direction="incoming"
+        expect:
+          attack_name: Apache.Log4j.Error.Log.Remote.Code.Execution
+          threat_severity: critical
+          src_ip: 203.0.113.9
+          dest_ip: 10.1.1.10
+          dest_port: "80"
+          xdm.event.original_event_type: fortigate-ips
+          xdm.event.outcome: SUCCESS
+          xdm.target.ipv4: 10.1.1.10
+          fgt_action: detected
+        fires:
+          - ips-critical
+rules:
+  - key: admin-login-guessing
+    name: "FortiGate: repeated failed administrator logins"
+    description: Three or more failed administrator logins from one address in 10 minutes. Password guessing against the firewall management interface.
+    kind: correlation
+    severity: high
+    category: Credential Access
+    mitre:
+      - T1110
+    definition:
+      regex: ""
+      source_type: ""
+      filters: []
+      xql: xdm.event.original_event_type = "fortigate-login" and xdm.event.outcome = "FAILED"
+      group_by: field:xdm.source.ipv4
+      threshold: 3
+      window_minutes: 10
+      run_every_minutes: 1
+      mode: realtime
+      suppression:
+        enabled: true
+        minutes: 60
+  - key: ips-critical
+    name: "FortiGate: critical or high IPS detection"
+    description: The IPS fired on a critical or high severity signature. Read the attack name in the alert and check whether the target was patched.
+    kind: bioc
+    severity: high
+    category: Initial Access
+    mitre:
+      - T1190
+    definition:
+      regex: ""
+      source_type: ""
+      filters: []
+      xql: xdm.event.original_event_type = "fortigate-ips" and xdm.event.description ~= "\\((critical|high),"
+      group_by: field:xdm.source.ipv4
+      threshold: 1
+      window_minutes: 5
+      run_every_minutes: 1
+      mode: realtime
+      suppression:
+        enabled: true
+        minutes: 30
+  - key: deny-flood
+    name: "FortiGate: many denied connections from one address"
+    description: One source had 100 or more connections denied in 5 minutes. Often a scan.
+    kind: correlation
+    severity: medium
+    category: Discovery
+    mitre:
+      - T1046
+    definition:
+      regex: ""
+      source_type: ""
+      filters: []
+      xql: xdm.event.original_event_type = "fortigate-traffic" and xdm.event.outcome = "FAILED"
+      group_by: field:xdm.source.ipv4
+      threshold: 100
+      window_minutes: 5
+      run_every_minutes: 1
+      mode: realtime
+      suppression:
+        enabled: true
+        minutes: 60
+history:
+  - version: 1.1.0
+    released: 2026-11-28
+    notes: "Twelve sourcetypes (dataset fortinet_fortigate: traffic allowed and denied by protocol, admin login success and failed, IPS blocked and detected) replace the three parsers; detections unchanged. Needs an ASIX version with xdm fields in sourcetypes."
+  - version: 1.0.0
+    released: 2026-11-16
+    notes: "First release: traffic, admin login and IPS parsers, data model mapping, three detections."
